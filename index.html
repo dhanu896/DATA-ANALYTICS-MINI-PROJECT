@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Retail Market Basket Analysis | Apriori Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+    <style>
+        /* Fix glass card effect */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 24px;
+            box-shadow: 0 25px 45px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+        }
+        
+        .glass-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 35px 60px rgba(0, 0, 0, 0.15);
+        }
+
+        /* HEATMAP FIX - Critical CSS */
+        #heatmapChart {
+            max-height: 450px !important;
+            height: 450px !important;
+            width: 100% !important;
+            position: relative !important;
+            overflow: hidden !important;
+        }
+        
+        .heatmap-container {
+            position: relative;
+            height: 450px;
+            width: 100%;
+            overflow: hidden;
+        }
+        
+        /* Prevent auto-scroll */
+        html, body {
+            overflow-x: hidden;
+            overscroll-behavior: contain;
+        }
+        
+        .glass-card {
+            overscroll-behavior: contain;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-indigo-900 via-purple-900 to-pink-900 min-h-screen text-white">
+    
+    <!-- Header (unchanged) -->
+    <header class="glass-card mx-auto max-w-7xl px-8 py-6 mb-8">
+        <div class="flex flex-col lg:flex-row items-center justify-between gap-6">
+            <div class="flex items-center space-x-4">
+                <div class="w-16 h-16 bg-gradient-to-r from-yellow-400 to-orange-500 rounded-2xl flex items-center justify-center shadow-2xl">
+                    <i class="fas fa-shopping-basket text-2xl text-gray-900"></i>
+                </div>
+                <div>
+                    <h1 class="text-4xl lg:text-5xl font-black bg-gradient-to-r from-white to-gray-200 bg-clip-text text-transparent">
+                        Market Basket Analysis
+                    </h1>
+                    <p class="text-xl text-slate-300 font-medium mt-1">Apriori Algorithm Insights</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-4 text-sm">
+                <span class="px-4 py-2 bg-white/10 backdrop-blur-xl rounded-xl font-semibold">
+                    <i class="fas fa-database mr-2"></i>12,547 Transactions
+                </span>
+                <button onclick="refreshData()" class="px-6 py-3 bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 rounded-xl font-semibold shadow-xl hover:shadow-emerald-500/25 transition-all duration-300">
+                    <i class="fas fa-sync-alt mr-2"></i>Refresh
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <div class="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-2 gap-8 pb-12">
+        
+        <!-- Product Frequency Chart (unchanged placeholder) -->
+        <div class="glass-card p-8 h-[500px]">
+            <div class="flex items-center justify-between mb-6">
+                <h2 class="text-2xl font-bold bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent">
+                    <i class="fas fa-chart-bar mr-3"></i>Product Frequency
+                </h2>
+                <div class="text-sm text-slate-400">Top 15 Products</div>
+            </div>
+            <canvas id="frequencyChart"></canvas>
+        </div>
+
+        <!-- Top Rules Chart (unchanged placeholder) -->
+        <div class="glass-card p-8 h-[500px]">
+            <div class="flex items-center justify-between mb-6">
+                <h2 class="text-2xl font-bold bg-gradient-to-r from-green-400 to-emerald-500 bg-clip-text text-transparent">
+                    <i class="fas fa-link mr-3"></i>Top Association Rules
+                </h2>
+                <div class="text-sm text-slate-400">Highest Confidence</div>
+            </div>
+            <canvas id="rulesChart"></canvas>
+        </div>
+
+        <!-- FIXED HEATMAP SECTION -->
+        <div class="lg:col-span-2 glass-card p-8">
+            <div class="flex items-center justify-between mb-6">
+                <h2 class="text-2xl font-bold bg-gradient-to-r from-purple-400 to-pink-500 bg-clip-text text-transparent">
+                    <i class="fas fa-fire mr-3"></i>Product Association Heatmap
+                </h2>
+                <div class="flex items-center space-x-4 text-sm text-slate-400">
+                    <span>🔴 Strong Association | 🟡 Medium | 🟢 Weak</span>
+                </div>
+            </div>
+            
+            <!-- FIXED HEATMAP CONTAINER -->
+            <div class="heatmap-container">
+                <canvas id="heatmapChart"></canvas>
+            </div>
+            
+            <!-- Heatmap Controls -->
+            <div class="flex justify-center mt-6 space-x-4">
+                <button onclick="toggleHeatmap()" class="px-4 py-2 bg-white/20 backdrop-blur-xl rounded-xl text-sm font-medium hover:bg-white/30 transition-all">
+                    <i class="fas fa-eye mr-1"></i>Toggle Values
+                </button>
+                <button onclick="refreshHeatmap()" class="px-4 py-2 bg-emerald-500/80 backdrop-blur-xl rounded-xl text-sm font-medium hover:bg-emerald-600 transition-all">
+                    <i class="fas fa-sync mr-1"></i>Refresh
+                </button>
+            </div>
+        </div>
+
+        <!-- Key Metrics (unchanged) -->
+        <div class="lg:col-span-2 grid grid-cols-2 md:grid-cols-4 gap-6">
+            <div class="glass-card p-6 text-center group hover:scale-105 transition-all duration-500">
+                <div class="text-3xl font-black text-yellow-400 mb-2" data-metric="total_items">2,847</div>
+                <div class="text-slate-400 text-sm uppercase tracking-wider">Unique Items</div>
+            </div>
+            <div class="glass-card p-6 text-center group hover:scale-105 transition-all duration-500">
+                <div class="text-3xl font-black text-emerald-400 mb-2" data-metric="total_transactions">12,547</div>
+                <div class="text-slate-400 text-sm uppercase tracking-wider">Transactions</div>
+            </div>
+            <div class="glass-card p-6 text-center group hover:scale-105 transition-all duration-500">
+                <div class="text-3xl font-black text-purple-400 mb-2" data-metric="top_support">0.285</div>
+                <div class="text-slate-400 text-sm uppercase tracking-wider">Best Support</div>
+            </div>
+            <div class="glass-card p-6 text-center group hover:scale-105 transition-all duration-500">
+                <div class="text-3xl font-black text-pink-400 mb-2" data-metric="top_confidence">0.92</div>
+                <div class="text-slate-400 text-sm uppercase tracking-wider">Best Confidence</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // SAMPLE DATA - Replace with your real Apriori data
+        const products = [
+            'Milk', 'Bread', 'Butter', 'Cheese', 'Eggs', 'Apples', 'Bananas', 
+            'Chicken', 'Beef', 'Pasta', 'Tomatoes', 'Onions', 'Potatoes', 
+            'Cereal', 'Yogurt', 'Juice', 'Soda', 'Chips', 'Cookies', 'Ice Cream'
+        ];
+
+        // HEATMAP MATRIX DATA (20x20) - Association strength between products
+        const heatmapData = Array.from({length: 20}, () => 
+            Array.from({length: 20}, () => Math.random() * 0.8 + 0.1)
+        );
+
+        let heatmapCtx, showValues = false;
+
+        // Initialize Dashboard
+        document.addEventListener('DOMContentLoaded', function() {
+            initHeatmap();
+            initOtherCharts();
+            refreshData();
+        });
+
+        // 🔥 FIXED HEATMAP FUNCTION
+        function initHeatmap() {
+            const canvas = document.getElementById('heatmapChart');
+            const container = canvas.parentElement;
+            
+            // Set proper dimensions
+            canvas.width = container.offsetWidth;
+            canvas.height = 450;
+            
+            // High DPI support
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width *= dpr;
+            canvas.height *= dpr;
+            canvas.style.width = container.offsetWidth + 'px';
+            canvas.style.height = '450px';
+            
+            heatmapCtx = canvas.getContext('2d');
+            heatmapCtx.scale(dpr, dpr);
+            
+            renderHeatmap();
+            
+            // Resize handler
+            window.addEventListener('resize', debounce(() => {
+                canvas.width = container.offsetWidth * dpr;
+                canvas.height = 450 * dpr;
+                canvas.style.width = container.offsetWidth + 'px';
+                renderHeatmap();
+            }, 250));
+        }
+
+        function renderHeatmap() {
+            if (!heatmapCtx) return;
+            
+            const canvas = document.getElementById('heatmapChart');
+            const cellWidth = canvas.offsetWidth / products.length;
+            const cellHeight = 450 / products.length;
+            
+            // Clear canvas
+            heatmapCtx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw heatmap cells
+            for (let i = 0; i < products.length; i++) {
+                for (let j = 0; j < products.length; j++) {
+                    const value = heatmapData[i][j];
+                    const x = i * cellWidth;
+                    const y = j * cellHeight;
+                    
+                    // Color based on value (0-1)
+                    const hue = (1 - value) * 120; // Red (0) to Green (120)
+                    const color = `hsl(${hue}, 80%, 50%)`;
+                    
+                    // Draw cell
+                    heatmapCtx.fillStyle = color;
+                    heatmapCtx.fillRect(x, y, cellWidth, cellHeight);
+                    
+                    // Border
+                    heatmapCtx.strokeStyle = 'rgba(255,255,255,0.1)';
+                    heatmapCtx.lineWidth = 1;
+                    heatmapCtx.strokeRect(x, y, cellWidth, cellHeight);
+                    
+                    // Show values if enabled
+                    if (showValues && value > 0.3) {
+                        heatmapCtx.fillStyle = 'white';
+                        heatmapCtx.font = `${Math.min(cellWidth, cellHeight) * 0.4}px Arial`;
+                        heatmapCtx.textAlign = 'center';
+                        heatmapCtx.textBaseline = 'middle';
+                        heatmapCtx.fillText(value.toFixed(2), x + cellWidth/2, y + cellHeight/2);
+                    }
+                }
+            }
+            
+            // Labels
+            heatmapCtx.fillStyle = 'rgba(255,255,255,0.9)';
+            heatmapCtx.font = '12px Inter, sans-serif';
+            heatmapCtx.textAlign = 'center';
+            heatmapCtx.textBaseline = 'middle';
+            
+            products.forEach((product, i) => {
+                const x = i * cellWidth + cellWidth/2;
+                heatmapCtx.fillText(product.slice(0,8), x, 430);
+            });
+            
+            // Y-axis labels (rotated)
+            heatmapCtx.save();
+            heatmapCtx.textAlign = 'right';
+            heatmapCtx.textBaseline = 'middle';
+            products.slice(0, 8).forEach((product, i) => {
+                const y = i * cellHeight + cellHeight/2;
+                heatmapCtx.save();
+                heatmapCtx.translate(10, y);
+                heatmapCtx.rotate(-Math.PI / 2);
+                heatmapCtx.fillText(product.slice(0,8), 0, 0);
+                heatmapCtx.restore();
+            });
+            heatmapCtx.restore();
+        }
+
+        // Control Functions
+        function toggleHeatmap() {
+            showValues = !showValues;
+            renderHeatmap();
+        }
+
+        function refreshHeatmap() {
+            // Regenerate realistic association data
+            for (let i = 0; i < 20; i++) {
+                for (let j = 0; j < 20; j++) {
+                    // Higher association for similar products
+                    const similarity = Math.abs(i - j) < 3 ? 0.7 + Math.random() * 0.2 : Math.random() * 0.4;
+                    heatmapData[i][j] = similarity;
+                    heatmapData[j][i] = similarity; // Symmetric
+                }
+            }
+            renderHeatmap();
+        }
+
+        // Other chart placeholders
+        function initOtherCharts() {
+            // Frequency Chart
+            new Chart(document.getElementById('frequencyChart'), {
+                type: 'bar',
+                data: {
+                    labels: products.slice(0,15),
+                    datasets: [{
+                        label: 'Frequency',
+                        data: Array.from({length:15}, () => Math.random() * 1000 + 200),
+                        backgroundColor: 'rgba(59, 130, 246, 0.8)'
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+
+            // Rules Chart  
+            new Chart(document.getElementById('rulesChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Milk→Bread', 'Bread→Butter', 'Eggs→Milk', 'Other'],
+                    datasets: [{
+                        data: [35, 25, 20, 20],
+                        backgroundColor: ['#10b981', '#f59e0b', '#ef4444', '#6b7280']
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        function refreshData() {
+            refreshHeatmap();
+        }
+
+        // Utility
+        function debounce(func, wait) {
+            let timeout;
+            return function(...args) {
+                clearTimeout(timeout);
+                timeout = setTimeout(() => func.apply(this, args), wait);
+            };
+        }
+    </script>
+</body>
+</html>
